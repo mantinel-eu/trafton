@@ -8,3 +8,7 @@ local.properties
 *.iml
 *.apk
 *.aab
+*.jks
+*.keystore
+keystore.properties
+playstore/

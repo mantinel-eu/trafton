@@ -38,5 +38,5 @@ Akékoľvek zmeny týchto zásad ochrany osobných údajov budú zverejnené na 
 
 V prípade otázok týkajúcich sa ochrany súkromia nás kontaktujte:
 
-**Vývojár:** mantinel.eu  
+**Vývojár:** Mantinel  
 **E-mail:** mantinel.eu@gmail.com

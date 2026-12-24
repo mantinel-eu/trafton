@@ -38,5 +38,5 @@ Any changes to this Privacy Policy will be published on this page.
 
 For privacy-related questions, please contact:
 
-**Developer:** mantinel.eu  
+**Developer:** Mantinel  
 **Email:** mantinel.eu@gmail.com
