@@ -8,13 +8,18 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -101,17 +107,24 @@ fun SongSection(
 
     val percent = if (total > 0) hit * 100 / total else 0
 
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        songs.forEachIndexed { i, s ->
-            ModeChip(selected = i == selected, enabled = !state.isRunning, label = s.title, onClick = { onSelect(i) })
+    var menuOpen by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(
+            onClick = { menuOpen = true },
+            enabled = !state.isRunning,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        ) {
+            Text("♪ ${song.title}  ▾", maxLines = 1, fontWeight = FontWeight.Bold)
+        }
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            songs.forEachIndexed { i, s ->
+                DropdownMenuItem(text = { Text(s.title) }, onClick = { onSelect(i); menuOpen = false })
+            }
         }
     }
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("${song.title} • ${song.meter} • ${BPM.toInt()} BPM", style = MaterialTheme.typography.titleSmall)
+        Text("${song.meter} • ${BPM.toInt()} BPM", style = MaterialTheme.typography.titleSmall)
         Text("Zhoda: $percent %", style = MaterialTheme.typography.titleSmall, color = TrafTonPalette.PrimaryDark)
     }
 
@@ -161,9 +174,9 @@ private fun SongStaff(
             val bottomStep = clef.bottomLineStep
             val bottomY = 130.dp.toPx()
             val topY = bottomY - 4 * gap
-            val gutter = 46.dp.toPx()
-            val playX = gutter + 64.dp.toPx()
-            val ppb = 84.dp.toPx()
+            val gutter = 40.dp.toPx()
+            val playX = w / 2f
+            val ppb = 64.dp.toPx()
             val headW = gap * 1.25f
             val headH = gap * 0.9f
             fun stepY(step: Float) = bottomY - (step - bottomStep) * half

@@ -22,6 +22,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -96,6 +99,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
     val context = LocalContext.current
@@ -164,7 +168,7 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
             .fillMaxSize()
             .background(TrafTonPalette.BgMain)
             .systemBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         AppBrandHeader(isRunning = state.isRunning)
@@ -175,9 +179,9 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ModeChip(selected = !songMode, enabled = !state.isRunning, label = "Hodnotenie", onClick = { vm.setSongMode(false) })
-                ModeChip(selected = songMode, enabled = !state.isRunning, label = "Spievanie podľa not", onClick = { vm.setSongMode(true) })
+                ModeChip(selected = songMode, enabled = !state.isRunning, label = "Spievanie podľa piesní", onClick = { vm.setSongMode(true) })
             }
 
             if (songMode) {
@@ -334,7 +338,7 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp)
+                .heightIn(min = 54.dp)
         ) {
             Text(
                 text = when {
@@ -346,7 +350,8 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
                     sourceMode == CaptureSourceMode.LOCAL_FILE -> "ŠTART (Lokálny podmaz + Mikrofón)"
                     else -> "ŠTART (Systémový zvuk + Mikrofón)"
                 },
-                style = MaterialTheme.typography.labelLarge
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
         }
     }
@@ -411,12 +416,13 @@ private fun AppBrandHeader(isRunning: Boolean) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SectionHeader(title: String, badge: String) {
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(
             text = title,
@@ -474,6 +480,7 @@ private fun HeadphoneStatusBanner(connected: Boolean, micOnlyMode: Boolean) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SourceModeSelector(
     sourceMode: CaptureSourceMode,
@@ -483,9 +490,10 @@ private fun SourceModeSelector(
     onPickFile: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             ModeChip(
                 selected = sourceMode == CaptureSourceMode.SYSTEM_AUDIO,
@@ -1034,11 +1042,13 @@ private fun MusicalStaffGraphCanvas(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GraphLegend() {
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         LegendDot(color = TrafTonPalette.Secondary, text = "Originál")
         LegendDot(color = TrafTonPalette.Success, text = "Čisto (±50 ct)")
