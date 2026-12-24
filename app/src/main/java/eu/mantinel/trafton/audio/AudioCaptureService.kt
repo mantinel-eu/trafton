@@ -129,6 +129,7 @@ class AudioCaptureService : Service() {
             .setContentTitle("Traf Tón")
             .setContentText("Prebieha analýza intonácie spevu v reálnom čase")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setColor(0xFFC57B85.toInt())
             .setOngoing(true)
             .build()
 

@@ -14,11 +14,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,12 +40,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -53,12 +58,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import eu.mantinel.trafton.R
 import eu.mantinel.trafton.domain.CaptureSourceMode
 import eu.mantinel.trafton.domain.PitchEvaluationState
 import eu.mantinel.trafton.domain.PitchFrame
@@ -75,7 +83,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            TrafTonTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -151,20 +159,17 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .background(TrafTonPalette.BgMain)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = "Traf Tón",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold
-        )
+        AppBrandHeader(isRunning = state.isRunning)
 
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             HeadphoneStatusBanner(
                 connected = headphonesConnected,
@@ -194,14 +199,16 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
 
             if (state.referenceSilentWarning) {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF5C2B00)),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = TrafTonPalette.WarningSoft),
+                    border = BorderStroke(1.dp, TrafTonPalette.Warning),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = "Upozornenie: Zo systémového zvuku prichádza ticho (DRM blokovanie v Spotify/YouTube Music). Zvoľte režim Lokálny MP3/WAV alebo Len mikrofón.",
-                        color = Color(0xFFFFD59E),
+                        color = TrafTonPalette.TextPrimary,
                         style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(10.dp)
+                        modifier = Modifier.padding(12.dp)
                     )
                 }
             }
@@ -211,7 +218,7 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
             // 1. Graf zhody (Comparison Pitch Graph)
             SectionHeader(
                 title = "1. Graf zhody intonácie",
-                badge = "Porovnanie (oktávovo zarovnané)"
+                badge = "Porovnanie (oktávovo)"
             )
             PitchGraphCanvas(
                 history = state.history,
@@ -221,7 +228,7 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
             )
             GraphLegend()
 
-            // 2. Nezávislý graf speváka na hudobnej osnove
+            // 2. Nezávislý graf speváka na hudobnej osnove (Staroružová #C57B85 — krivka hlasu)
             val vocalNotesSeries = remember(state.history) {
                 state.history.map { it.vocalNote }
             }
@@ -239,14 +246,14 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
             MusicalStaffGraphCanvas(
                 notes = vocalNotesSeries,
                 clef = vocalClef,
-                lineColor = Color(0xFF66BB6A),
+                lineColor = TrafTonPalette.Primary,
                 emptyHint = "Čakám na hlas z mikrofónu…",
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(150.dp)
             )
 
-            // 3. Nezávislý graf originálu na hudobnej osnove
+            // 3. Nezávislý graf originálu na hudobnej osnove (Tmavomodrá #2F3C5E — cieľová zóna tónu)
             val refNotesSeries = remember(state.history) {
                 state.history.map { it.referenceNote }
             }
@@ -264,7 +271,7 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
             MusicalStaffGraphCanvas(
                 notes = refNotesSeries,
                 clef = refClef,
-                lineColor = Color(0xFF64B5F6),
+                lineColor = TrafTonPalette.Secondary,
                 emptyHint = if ((if (state.isRunning) state.sourceMode else sourceMode) == CaptureSourceMode.MIC_ONLY) {
                     "Režim bez podkladu (len mikrofón)"
                 } else {
@@ -276,6 +283,7 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
             )
         }
 
+        // Primary CTA button: #C57B85 fill, #FFFFFF text, full pill shape (--radius-full)
         Button(
             onClick = {
                 if (state.isRunning) {
@@ -298,25 +306,87 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
                 }
             },
             enabled = canStart,
+            shape = CircleShape,
             colors = ButtonDefaults.buttonColors(
-                containerColor = if (state.isRunning) Color(0xFFD32F2F) else Color(0xFF2E7D32)
+                containerColor = if (state.isRunning) TrafTonPalette.Error else TrafTonPalette.Primary,
+                contentColor = Color.White,
+                disabledContainerColor = TrafTonPalette.Border,
+                disabledContentColor = TrafTonPalette.TextSecondary
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
+                .height(54.dp)
         ) {
             Text(
                 text = when {
                     state.isRunning -> "STOP HODNOTENIA"
-                    !canStart -> "Pripojte slúchadlá (alebo zvoľte Len mikrofón)"
+                    !canStart -> "Pripojte slúchadlá (alebo Len mikrofón)"
                     sourceMode == CaptureSourceMode.MIC_ONLY -> "ŠTART (Len mikrofón – bez podkladu)"
                     sourceMode == CaptureSourceMode.LOCAL_FILE && fallbackUri == null -> "Vybrať MP3/WAV a spustiť"
                     sourceMode == CaptureSourceMode.LOCAL_FILE -> "ŠTART (Lokálny podmaz + Mikrofón)"
                     else -> "ŠTART (Systémový zvuk + Mikrofón)"
                 },
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
+                style = MaterialTheme.typography.labelLarge
             )
+        }
+    }
+}
+
+@Composable
+private fun AppBrandHeader(isRunning: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.img_trafton_logo),
+                contentDescription = "Traf Tón logo",
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, TrafTonPalette.Border, RoundedCornerShape(12.dp))
+            )
+            Column {
+                Text(
+                    text = "Traf Tón",
+                    style = MaterialTheme.typography.headlineSmall
+                )
+                Text(
+                    text = "Tréning intonácie a spevu",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TrafTonPalette.TextSecondary
+                )
+            }
+        }
+
+        if (isRunning) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(TrafTonPalette.PrimarySoft)
+                    .border(1.dp, TrafTonPalette.Primary, CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(TrafTonPalette.Primary)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "NAŽIVO",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = TrafTonPalette.PrimaryDark
+                )
+            }
         }
     }
 }
@@ -330,22 +400,30 @@ private fun SectionHeader(title: String, badge: String) {
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold
+            style = MaterialTheme.typography.titleSmall
         )
-        Text(
-            text = badge,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary
-        )
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(TrafTonPalette.PrimarySoft)
+                .padding(horizontal = 10.dp, vertical = 3.dp)
+        ) {
+            Text(
+                text = badge,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = TrafTonPalette.PrimaryDark
+            )
+        }
     }
 }
 
 @Composable
 private fun HeadphoneStatusBanner(connected: Boolean, micOnlyMode: Boolean) {
     val ok = connected || micOnlyMode
-    val bgColor = if (ok) Color(0xFF1B3B22) else Color(0xFF4A1C1C)
-    val dotColor = if (ok) Color(0xFF4CAF50) else Color(0xFFEF5350)
+    val bgColor = if (ok) TrafTonPalette.SuccessSoft else TrafTonPalette.ErrorSoft
+    val borderColor = if (ok) TrafTonPalette.Success.copy(alpha = 0.4f) else TrafTonPalette.Error.copy(alpha = 0.45f)
+    val dotColor = if (ok) TrafTonPalette.Success else TrafTonPalette.Error
     val label = when {
         connected -> "Slúchadlá pripojené (ochrana proti spätnej väzbe aktívna)"
         micOnlyMode -> "Režim Len mikrofón (bez prehrávania podkladu – slúchadlá voliteľné)"
@@ -356,9 +434,10 @@ private fun HeadphoneStatusBanner(connected: Boolean, micOnlyMode: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(bgColor)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
         Box(
             modifier = Modifier
@@ -367,7 +446,11 @@ private fun HeadphoneStatusBanner(connected: Boolean, micOnlyMode: Boolean) {
                 .background(dotColor)
         )
         Spacer(modifier = Modifier.width(10.dp))
-        Text(text = label, style = MaterialTheme.typography.bodySmall)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = TrafTonPalette.TextPrimary
+        )
     }
 }
 
@@ -379,28 +462,28 @@ private fun SourceModeSelector(
     onSelectMode: (CaptureSourceMode) -> Unit,
     onPickFile: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilterChip(
+            ModeChip(
                 selected = sourceMode == CaptureSourceMode.SYSTEM_AUDIO,
-                onClick = { onSelectMode(CaptureSourceMode.SYSTEM_AUDIO) },
                 enabled = !isRunning,
-                label = { Text("Systémový zvuk", fontSize = 12.sp) }
+                label = "Systémový zvuk",
+                onClick = { onSelectMode(CaptureSourceMode.SYSTEM_AUDIO) }
             )
-            FilterChip(
+            ModeChip(
                 selected = sourceMode == CaptureSourceMode.LOCAL_FILE,
-                onClick = { onSelectMode(CaptureSourceMode.LOCAL_FILE) },
                 enabled = !isRunning,
-                label = { Text("MP3/WAV", fontSize = 12.sp) }
+                label = "MP3/WAV",
+                onClick = { onSelectMode(CaptureSourceMode.LOCAL_FILE) }
             )
-            FilterChip(
+            ModeChip(
                 selected = sourceMode == CaptureSourceMode.MIC_ONLY,
-                onClick = { onSelectMode(CaptureSourceMode.MIC_ONLY) },
                 enabled = !isRunning,
-                label = { Text("Len mikrofón", fontSize = 12.sp) }
+                label = "Len mikrofón",
+                onClick = { onSelectMode(CaptureSourceMode.MIC_ONLY) }
             )
         }
 
@@ -408,20 +491,81 @@ private fun SourceModeSelector(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(TrafTonPalette.SecondarySoft)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
                     text = selectedFileName?.let { "Súbor: $it" } ?: "Nie je vybraný žiadny audio súbor",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = TrafTonPalette.TextSecondary,
                     modifier = Modifier.weight(1f)
                 )
-                OutlinedButton(onClick = onPickFile, enabled = !isRunning) {
-                    Text("Zmeniť súbor", fontSize = 12.sp)
+                Spacer(modifier = Modifier.width(8.dp))
+                // Secondary button spec: #FFFFFF fill, 2dp solid #C57B85 border, #2F3C5E text, pill shape
+                OutlinedButton(
+                    onClick = onPickFile,
+                    enabled = !isRunning,
+                    shape = CircleShape,
+                    border = BorderStroke(2.dp, if (!isRunning) TrafTonPalette.Primary else TrafTonPalette.Border),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = TrafTonPalette.Surface,
+                        contentColor = TrafTonPalette.TextPrimary,
+                        disabledContainerColor = TrafTonPalette.SecondarySoft,
+                        disabledContentColor = TrafTonPalette.TextSecondary
+                    ),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "Zmeniť súbor",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ModeChip(
+    selected: Boolean,
+    enabled: Boolean,
+    label: String,
+    onClick: () -> Unit
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = TrafTonPalette.Surface,
+            labelColor = TrafTonPalette.TextSecondary,
+            selectedContainerColor = TrafTonPalette.PrimarySoft,
+            selectedLabelColor = TrafTonPalette.TextPrimary,
+            disabledContainerColor = TrafTonPalette.SecondarySoft,
+            disabledLabelColor = TrafTonPalette.TextSecondary.copy(alpha = 0.6f),
+            disabledSelectedContainerColor = TrafTonPalette.PrimarySoft.copy(alpha = 0.6f)
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = enabled,
+            selected = selected,
+            borderColor = TrafTonPalette.Border,
+            selectedBorderColor = TrafTonPalette.Primary,
+            borderWidth = 1.dp,
+            selectedBorderWidth = 1.5.dp
+        ),
+        label = {
+            Text(
+                text = label,
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            )
+        }
+    )
 }
 
 @Composable
@@ -430,28 +574,47 @@ private fun VocalIsolationToggle(
     isRunning: Boolean,
     onToggle: (Boolean) -> Unit
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = TrafTonPalette.Surface),
+        border = BorderStroke(1.dp, TrafTonPalette.Border),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "DSP izolácia vokálu z podmazu (Mid + 160–3400 Hz)",
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Medium
-            )
-            Text(
-                text = "Potlačí basgitaru, kopák a bočné gitary v stereo mixe",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "DSP izolácia vokálu z podmazu (Mid + 160–3400 Hz)",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = TrafTonPalette.TextPrimary
+                )
+                Text(
+                    text = "Potlačí basgitaru, kopák a bočné gitary v stereo mixe",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TrafTonPalette.TextSecondary
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Switch(
+                checked = enabled,
+                onCheckedChange = onToggle,
+                enabled = !isRunning,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = TrafTonPalette.Primary,
+                    checkedBorderColor = TrafTonPalette.Primary,
+                    uncheckedThumbColor = TrafTonPalette.TextSecondary,
+                    uncheckedTrackColor = TrafTonPalette.SecondarySoft,
+                    uncheckedBorderColor = TrafTonPalette.Border
+                )
             )
         }
-        Switch(
-            checked = enabled,
-            onCheckedChange = onToggle,
-            enabled = !isRunning
-        )
     }
 }
 
@@ -459,34 +622,38 @@ private fun VocalIsolationToggle(
 private fun ScoreCard(state: PitchEvaluationState, activeMode: CaptureSourceMode) {
     val isMicOnly = activeMode == CaptureSourceMode.MIC_ONLY
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = TrafTonPalette.PrimarySoft),
+        border = BorderStroke(1.dp, TrafTonPalette.Primary.copy(alpha = 0.35f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
                 Text(
                     text = when {
-                        isMicOnly -> "REŽIM SPEVU"
+                        isMicOnly -> "AKTUÁLNY TÓN SPEVU"
                         state.isFinished -> "ZÁVEREČNÉ SKÓRE"
                         else -> "AKTUÁLNA ZHODA"
                     },
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = TrafTonPalette.TextSecondary
                 )
                 if (isMicOnly) {
                     Text(
                         text = state.currentVocalNote?.let {
                             StaffNotation.formatNoteName(it.nearestMidi)
                         } ?: "--",
-                        fontSize = 34.sp,
+                        fontFamily = NunitoFontFamily,
+                        fontSize = 36.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF66BB6A)
+                        color = if (state.currentVocalNote != null) TrafTonPalette.Primary else TrafTonPalette.TextPrimary
                     )
                 } else {
                     val displayedScore = if (state.isFinished) {
@@ -496,12 +663,13 @@ private fun ScoreCard(state: PitchEvaluationState, activeMode: CaptureSourceMode
                     }
                     Text(
                         text = "$displayedScore %",
+                        fontFamily = NunitoFontFamily,
                         fontSize = 36.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = when {
-                            displayedScore >= 80 -> Color(0xFF4CAF50)
-                            displayedScore >= 50 -> Color(0xFFFFA726)
-                            else -> Color(0xFFEF5350)
+                            displayedScore >= 80 -> TrafTonPalette.Success
+                            displayedScore >= 50 -> TrafTonPalette.Warning
+                            else -> TrafTonPalette.Error
                         }
                     )
                 }
@@ -517,9 +685,17 @@ private fun ScoreCard(state: PitchEvaluationState, activeMode: CaptureSourceMode
                 }
 
                 if (!isMicOnly) {
-                    Text(text = "Originál: $refLabel", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = "Originál: $refLabel",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TrafTonPalette.TextPrimary
+                    )
                 }
-                Text(text = "Spevák: $vocalLabel ($centsLabel)", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = "Spevák: $vocalLabel ($centsLabel)",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TrafTonPalette.TextPrimary
+                )
             }
         }
     }
@@ -530,83 +706,95 @@ private fun PitchGraphCanvas(
     history: List<PitchFrame>,
     modifier: Modifier = Modifier
 ) {
-    Box(
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = TrafTonPalette.Surface),
+        border = BorderStroke(1.dp, TrafTonPalette.Border),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF12161F))
-            .padding(8.dp)
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(10.dp)
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
 
-            val voicedMidis = history.mapNotNull { it.referenceNote?.midiFloat ?: it.octaveAlignedVocalMidi }
-            val centerMidi = if (voicedMidis.isNotEmpty()) voicedMidis.average().toFloat() else 60f
-            val minMidi = centerMidi - 13f
-            val maxMidi = centerMidi + 13f
-            val midiSpan = (maxMidi - minMidi).coerceAtLeast(1f)
+                val voicedMidis = history.mapNotNull { it.referenceNote?.midiFloat ?: it.octaveAlignedVocalMidi }
+                val centerMidi = if (voicedMidis.isNotEmpty()) voicedMidis.average().toFloat() else 60f
+                val minMidi = centerMidi - 13f
+                val maxMidi = centerMidi + 13f
+                val midiSpan = (maxMidi - minMidi).coerceAtLeast(1f)
 
-            fun midiToY(midi: Float): Float {
-                val norm = ((midi - minMidi) / midiSpan).coerceIn(0f, 1f)
-                return h - (norm * h)
-            }
+                fun midiToY(midi: Float): Float {
+                    val norm = ((midi - minMidi) / midiSpan).coerceIn(0f, 1f)
+                    return h - (norm * h)
+                }
 
-            val firstGrid = minMidi.roundToInt()
-            val lastGrid = maxMidi.roundToInt()
-            for (m in firstGrid..lastGrid) {
-                val y = midiToY(m.toFloat())
-                val isOctaveC = (m % 12 == 0)
-                drawLine(
-                    color = if (isOctaveC) Color(0x33FFFFFF) else Color(0x14FFFFFF),
-                    start = Offset(0f, y),
-                    end = Offset(w, y),
-                    strokeWidth = if (isOctaveC) 2f else 1f
-                )
-            }
-
-            if (history.size < 2) return@Canvas
-            val maxPoints = 180
-            val stepX = w / (maxPoints - 1).toFloat()
-            val startOffset = (maxPoints - history.size).coerceAtLeast(0)
-
-            for (i in 1 until history.size) {
-                val prevRef = history[i - 1].referenceNote?.midiFloat
-                val currRef = history[i].referenceNote?.midiFloat
-                if (prevRef != null && currRef != null) {
-                    val x1 = (startOffset + i - 1) * stepX
-                    val x2 = (startOffset + i) * stepX
+                val firstGrid = minMidi.roundToInt()
+                val lastGrid = maxMidi.roundToInt()
+                for (m in firstGrid..lastGrid) {
+                    val y = midiToY(m.toFloat())
+                    val isOctaveC = (m % 12 == 0)
                     drawLine(
-                        color = Color(0xFF90CAF9),
-                        start = Offset(x1, midiToY(prevRef)),
-                        end = Offset(x2, midiToY(currRef)),
-                        strokeWidth = 4.5f,
+                        color = if (isOctaveC) TrafTonPalette.TextSecondary.copy(alpha = 0.35f) else TrafTonPalette.Border,
+                        start = Offset(0f, y),
+                        end = Offset(w, y),
+                        strokeWidth = if (isOctaveC) 2f else 1f,
                         cap = StrokeCap.Round
                     )
                 }
-            }
 
-            for (i in 1 until history.size) {
-                val prevFrame = history[i - 1]
-                val currFrame = history[i]
-                val prevVocal = prevFrame.octaveAlignedVocalMidi
-                val currVocal = currFrame.octaveAlignedVocalMidi
+                if (history.size < 2) return@Canvas
+                val maxPoints = 180
+                val stepX = w / (maxPoints - 1).toFloat()
+                val startOffset = (maxPoints - history.size).coerceAtLeast(0)
 
-                if (prevVocal != null && currVocal != null) {
-                    val color = when (currFrame.quality) {
-                        PitchQuality.IN_TUNE -> Color(0xFF4CAF50)
-                        PitchQuality.SLIGHTLY_OFF -> Color(0xFFFFA726)
-                        PitchQuality.OUT_OF_TUNE -> Color(0xFFEF5350)
-                        PitchQuality.UNVOICED -> Color(0xFF9E9E9E)
+                // Reference target tone curve in Deep Navy (#2F3C5E)
+                val refStroke = 2.5.dp.toPx()
+                for (i in 1 until history.size) {
+                    val prevRef = history[i - 1].referenceNote?.midiFloat
+                    val currRef = history[i].referenceNote?.midiFloat
+                    if (prevRef != null && currRef != null) {
+                        val x1 = (startOffset + i - 1) * stepX
+                        val x2 = (startOffset + i) * stepX
+                        drawLine(
+                            color = TrafTonPalette.Secondary.copy(alpha = 0.72f),
+                            start = Offset(x1, midiToY(prevRef)),
+                            end = Offset(x2, midiToY(currRef)),
+                            strokeWidth = refStroke,
+                            cap = StrokeCap.Round
+                        )
                     }
-                    val x1 = (startOffset + i - 1) * stepX
-                    val x2 = (startOffset + i) * stepX
-                    drawLine(
-                        color = color,
-                        start = Offset(x1, midiToY(prevVocal)),
-                        end = Offset(x2, midiToY(currVocal)),
-                        strokeWidth = 5.5f,
-                        cap = StrokeCap.Round
-                    )
+                }
+
+                // Singer comparison curve in semantic muted palette (#5B9A8B / #E0A458 / #C85A5A)
+                val vocalStroke = 3.dp.toPx()
+                for (i in 1 until history.size) {
+                    val prevFrame = history[i - 1]
+                    val currFrame = history[i]
+                    val prevVocal = prevFrame.octaveAlignedVocalMidi
+                    val currVocal = currFrame.octaveAlignedVocalMidi
+
+                    if (prevVocal != null && currVocal != null) {
+                        val color = when (currFrame.quality) {
+                            PitchQuality.IN_TUNE -> TrafTonPalette.Success
+                            PitchQuality.SLIGHTLY_OFF -> TrafTonPalette.Warning
+                            PitchQuality.OUT_OF_TUNE -> TrafTonPalette.Error
+                            PitchQuality.UNVOICED -> TrafTonPalette.TextSecondary
+                        }
+                        val x1 = (startOffset + i - 1) * stepX
+                        val x2 = (startOffset + i) * stepX
+                        drawLine(
+                            color = color,
+                            start = Offset(x1, midiToY(prevVocal)),
+                            end = Offset(x2, midiToY(currVocal)),
+                            strokeWidth = vocalStroke,
+                            cap = StrokeCap.Round
+                        )
+                    }
                 }
             }
         }
@@ -615,7 +803,7 @@ private fun PitchGraphCanvas(
 
 /**
  * Independent musical 5-line staff graph (Treble 𝄞 or Bass 𝄢 clef) with ledger lines,
- * continuous pitch curve in time, and live note label (e.g. F♯4) on the active phrase head.
+ * monoline rounded continuous pitch curve, and live note label (e.g. F♯4) on the active phrase head.
  */
 @Composable
 private fun MusicalStaffGraphCanvas(
@@ -625,190 +813,203 @@ private fun MusicalStaffGraphCanvas(
     emptyHint: String,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val nunitoBold = remember(context) {
+        runCatching { ResourcesCompat.getFont(context, R.font.nunito_bold) }.getOrNull()
+    }
     val clefPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.argb(215, 230, 235, 245)
+            color = android.graphics.Color.rgb(47, 60, 94) // #2F3C5E Deep Navy
             textSize = 72f
             typeface = Typeface.SERIF
         }
     }
-    val stepLabelPaint = remember {
+    val stepLabelPaint = remember(nunitoBold) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.argb(140, 200, 210, 225)
-            textSize = 22f
-            typeface = Typeface.MONOSPACE
+            color = android.graphics.Color.rgb(131, 131, 131) // #838383 Muted Grey
+            textSize = 23f
+            typeface = nunitoBold ?: Typeface.MONOSPACE
         }
     }
-    val activeNotePaint = remember {
+    val activeNotePaint = remember(nunitoBold) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            textSize = 26f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            color = android.graphics.Color.rgb(47, 60, 94) // #2F3C5E Deep Navy
+            textSize = 27f
+            typeface = nunitoBold ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
     }
 
     val hasAnyVoicedNote = remember(notes) { notes.any { it != null } }
 
-    Box(
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = TrafTonPalette.Surface),
+        border = BorderStroke(1.dp, TrafTonPalette.Border),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF141923))
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val leftGutter = 56f
-            val rightGutter = 68f
-            val plotWidth = (w - leftGutter - rightGutter).coerceAtLeast(10f)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val leftGutter = 56f
+                val rightGutter = 68f
+                val plotWidth = (w - leftGutter - rightGutter).coerceAtLeast(10f)
 
-            // 5 main staff lines span bottomLineStep .. bottomLineStep + 8 (step parity matches bottomLineStep).
-            // Display window covers 5 ledger steps below (e.g. A3 in Treble) to 5 ledger steps above (e.g. D6 in Treble).
-            val bottomLine = clef.bottomLineStep
-            val topLine = bottomLine + 8
-            val minStep = (bottomLine - 5).toFloat()
-            val maxStep = (topLine + 5).toFloat()
-            val stepSpan = maxStep - minStep
+                val bottomLine = clef.bottomLineStep
+                val topLine = bottomLine + 8
+                val minStep = (bottomLine - 5).toFloat()
+                val maxStep = (topLine + 5).toFloat()
+                val stepSpan = maxStep - minStep
 
-            fun stepToY(step: Float): Float {
-                val norm = ((step - minStep) / stepSpan).coerceIn(0f, 1f)
-                return h - (norm * h)
-            }
+                fun stepToY(step: Float): Float {
+                    val norm = ((step - minStep) / stepSpan).coerceIn(0f, 1f)
+                    return h - (norm * h)
+                }
 
-            // Faint ledger guide lines across plot area (every 2 diatonic steps above/below the 5-line staff)
-            val ledgerSteps = listOf(bottomLine - 4, bottomLine - 2, topLine + 2, topLine + 4)
-            for (ls in ledgerSteps) {
-                val y = stepToY(ls.toFloat())
-                drawLine(
-                    color = Color(0x18FFFFFF),
-                    start = Offset(leftGutter, y),
-                    end = Offset(w - rightGutter, y),
-                    strokeWidth = 1f
-                )
-            }
+                // Faint ledger guide lines (#E5E7EB)
+                val ledgerSteps = listOf(bottomLine - 4, bottomLine - 2, topLine + 2, topLine + 4)
+                for (ls in ledgerSteps) {
+                    val y = stepToY(ls.toFloat())
+                    drawLine(
+                        color = TrafTonPalette.Border,
+                        start = Offset(leftGutter, y),
+                        end = Offset(w - rightGutter, y),
+                        strokeWidth = 1.2f,
+                        cap = StrokeCap.Round
+                    )
+                }
 
-            // Draw the 5 solid musical staff lines
-            for (lineIdx in 0..4) {
-                val step = (bottomLine + lineIdx * 2).toFloat()
-                val y = stepToY(step)
-                drawLine(
-                    color = Color(0x75FFFFFF),
-                    start = Offset(8f, y),
-                    end = Offset(w - 8f, y),
-                    strokeWidth = 1.8f
-                )
-            }
+                // 5 solid musical staff lines in muted grey (#838383 @ 45% alpha)
+                for (lineIdx in 0..4) {
+                    val step = (bottomLine + lineIdx * 2).toFloat()
+                    val y = stepToY(step)
+                    drawLine(
+                        color = TrafTonPalette.TextSecondary.copy(alpha = 0.45f),
+                        start = Offset(8f, y),
+                        end = Offset(w - 8f, y),
+                        strokeWidth = 1.8f,
+                        cap = StrokeCap.Round
+                    )
+                }
 
-            // Draw Clef symbol and reference line names on the left
-            val clefSymbol = clef.symbol
-            val middleLineY = stepToY((bottomLine + 4).toFloat())
-            drawContext.canvas.nativeCanvas.apply {
-                clefPaint.textSize = (h * 0.42f).coerceIn(48f, 84f)
-                drawText(clefSymbol, 10f, middleLineY + clefPaint.textSize * 0.34f, clefPaint)
+                // Draw Clef symbol and reference line names
+                val clefSymbol = clef.symbol
+                val middleLineY = stepToY((bottomLine + 4).toFloat())
+                drawContext.canvas.nativeCanvas.apply {
+                    clefPaint.textSize = (h * 0.42f).coerceIn(48f, 84f)
+                    drawText(clefSymbol, 10f, middleLineY + clefPaint.textSize * 0.34f, clefPaint)
 
-                val bottomLabel = if (clef == StaffClef.TREBLE) "E4" else "G2"
-                val topLabel = if (clef == StaffClef.TREBLE) "F5" else "A3"
-                drawText(topLabel, w - rightGutter + 8f, stepToY(topLine.toFloat()) + 7f, stepLabelPaint)
-                drawText(bottomLabel, w - rightGutter + 8f, stepToY(bottomLine.toFloat()) + 7f, stepLabelPaint)
-            }
+                    val bottomLabel = if (clef == StaffClef.TREBLE) "E4" else "G2"
+                    val topLabel = if (clef == StaffClef.TREBLE) "F5" else "A3"
+                    drawText(topLabel, w - rightGutter + 8f, stepToY(topLine.toFloat()) + 7f, stepLabelPaint)
+                    drawText(bottomLabel, w - rightGutter + 8f, stepToY(bottomLine.toFloat()) + 7f, stepLabelPaint)
+                }
 
-            if (notes.isEmpty()) return@Canvas
-            val maxPoints = 180
-            val stepX = plotWidth / (maxPoints - 1).toFloat()
-            val startOffset = (maxPoints - notes.size).coerceAtLeast(0)
+                if (notes.isEmpty()) return@Canvas
+                val maxPoints = 180
+                val stepX = plotWidth / (maxPoints - 1).toFloat()
+                val startOffset = (maxPoints - notes.size).coerceAtLeast(0)
 
-            // Draw short local ledger lines where voiced notes exceed the 5-line staff (e.g. Middle C4 = step 35 in Treble)
-            val lineParity = ((bottomLine % 2) + 2) % 2
-            for (i in notes.indices) {
-                val note = notes[i] ?: continue
-                val step = StaffNotation.midiToDiatonicStep(note.midiFloat)
-                val x = leftGutter + (startOffset + i) * stepX
+                // Short local ledger lines where voiced notes exceed the 5-line staff
+                val lineParity = ((bottomLine % 2) + 2) % 2
+                for (i in notes.indices) {
+                    val note = notes[i] ?: continue
+                    val step = StaffNotation.midiToDiatonicStep(note.midiFloat)
+                    val x = leftGutter + (startOffset + i) * stepX
 
-                if (step <= bottomLine - 1.5f) {
-                    var s = bottomLine - 2
-                    val minReached = floor(step).toInt()
-                    while (s >= minReached) {
-                        if (((s % 2) + 2) % 2 == lineParity) {
-                            val ly = stepToY(s.toFloat())
+                    if (step <= bottomLine - 1.5f) {
+                        var s = bottomLine - 2
+                        val minReached = floor(step).toInt()
+                        while (s >= minReached) {
+                            if (((s % 2) + 2) % 2 == lineParity) {
+                                val ly = stepToY(s.toFloat())
+                                drawLine(
+                                    color = TrafTonPalette.TextSecondary.copy(alpha = 0.7f),
+                                    start = Offset(x - 6f, ly),
+                                    end = Offset(x + 6f, ly),
+                                    strokeWidth = 2f,
+                                    cap = StrokeCap.Round
+                                )
+                            }
+                            s -= 2
+                        }
+                    } else if (step >= topLine + 1.5f) {
+                        var s = topLine + 2
+                        val maxReached = ceil(step).toInt()
+                        while (s <= maxReached) {
+                            if (((s % 2) + 2) % 2 == lineParity) {
+                                val ly = stepToY(s.toFloat())
+                                drawLine(
+                                    color = TrafTonPalette.TextSecondary.copy(alpha = 0.7f),
+                                    start = Offset(x - 6f, ly),
+                                    end = Offset(x + 6f, ly),
+                                    strokeWidth = 2f,
+                                    cap = StrokeCap.Round
+                                )
+                            }
+                            s += 2
+                        }
+                    }
+                }
+
+                // Monoline rounded continuous pitch curve (--icon-stroke-width: 2.5dp)
+                val curveStroke = 2.6.dp.toPx()
+                var latestVoicedIndex = -1
+                for (i in notes.indices) {
+                    if (notes[i] != null) latestVoicedIndex = i
+                    if (i == 0) continue
+                    val prev = notes[i - 1]
+                    val curr = notes[i]
+                    if (prev != null && curr != null) {
+                        if (abs(curr.midiFloat - prev.midiFloat) <= 14f) {
+                            val x1 = leftGutter + (startOffset + i - 1) * stepX
+                            val x2 = leftGutter + (startOffset + i) * stepX
+                            val y1 = stepToY(StaffNotation.midiToDiatonicStep(prev.midiFloat))
+                            val y2 = stepToY(StaffNotation.midiToDiatonicStep(curr.midiFloat))
                             drawLine(
-                                color = Color(0x99FFFFFF),
-                                start = Offset(x - 6f, ly),
-                                end = Offset(x + 6f, ly),
-                                strokeWidth = 2f
+                                color = lineColor,
+                                start = Offset(x1, y1),
+                                end = Offset(x2, y2),
+                                strokeWidth = curveStroke,
+                                cap = StrokeCap.Round
                             )
                         }
-                        s -= 2
                     }
-                } else if (step >= topLine + 1.5f) {
-                    var s = topLine + 2
-                    val maxReached = ceil(step).toInt()
-                    while (s <= maxReached) {
-                        if (((s % 2) + 2) % 2 == lineParity) {
-                            val ly = stepToY(s.toFloat())
-                            drawLine(
-                                color = Color(0x99FFFFFF),
-                                start = Offset(x - 6f, ly),
-                                end = Offset(x + 6f, ly),
-                                strokeWidth = 2f
-                            )
-                        }
-                        s += 2
-                    }
+                }
+
+                // Highlight latest voiced note head + note name
+                if (latestVoicedIndex >= 0) {
+                    val latest = notes[latestVoicedIndex]!!
+                    val headX = leftGutter + (startOffset + latestVoicedIndex) * stepX
+                    val headY = stepToY(StaffNotation.midiToDiatonicStep(latest.midiFloat))
+                    drawCircle(
+                        color = lineColor,
+                        radius = 6.5f,
+                        center = Offset(headX, headY)
+                    )
+                    val label = StaffNotation.formatNoteName(latest.nearestMidi)
+                    drawContext.canvas.nativeCanvas.drawText(
+                        label,
+                        (headX + 10f).coerceAtMost(w - rightGutter + 6f),
+                        (headY - 8f).coerceIn(22f, h - 8f),
+                        activeNotePaint
+                    )
                 }
             }
 
-            // Draw continuous pitch curve on the diatonic staff
-            var latestVoicedIndex = -1
-            for (i in notes.indices) {
-                if (notes[i] != null) latestVoicedIndex = i
-                if (i == 0) continue
-                val prev = notes[i - 1]
-                val curr = notes[i]
-                if (prev != null && curr != null) {
-                    // Break line across large octave jumps (> 14 semitones in 1 frame) to keep staff clean
-                    if (abs(curr.midiFloat - prev.midiFloat) <= 14f) {
-                        val x1 = leftGutter + (startOffset + i - 1) * stepX
-                        val x2 = leftGutter + (startOffset + i) * stepX
-                        val y1 = stepToY(StaffNotation.midiToDiatonicStep(prev.midiFloat))
-                        val y2 = stepToY(StaffNotation.midiToDiatonicStep(curr.midiFloat))
-                        drawLine(
-                            color = lineColor,
-                            start = Offset(x1, y1),
-                            end = Offset(x2, y2),
-                            strokeWidth = 5f,
-                            cap = StrokeCap.Round
-                        )
-                    }
-                }
-            }
-
-            // Highlight latest voiced note head + note name (e.g., F♯4)
-            if (latestVoicedIndex >= 0) {
-                val latest = notes[latestVoicedIndex]!!
-                val headX = leftGutter + (startOffset + latestVoicedIndex) * stepX
-                val headY = stepToY(StaffNotation.midiToDiatonicStep(latest.midiFloat))
-                drawCircle(
-                    color = lineColor,
-                    radius = 6.5f,
-                    center = Offset(headX, headY)
-                )
-                val label = StaffNotation.formatNoteName(latest.nearestMidi)
-                drawContext.canvas.nativeCanvas.drawText(
-                    label,
-                    (headX + 10f).coerceAtMost(w - rightGutter + 6f),
-                    (headY - 8f).coerceIn(22f, h - 8f),
-                    activeNotePaint
+            if (!hasAnyVoicedNote) {
+                Text(
+                    text = emptyHint,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TrafTonPalette.TextSecondary
                 )
             }
-        }
-
-        if (!hasAnyVoicedNote) {
-            Text(
-                text = emptyHint,
-                style = MaterialTheme.typography.labelMedium,
-                color = Color(0x88FFFFFF)
-            )
         }
     }
 }
@@ -819,10 +1020,10 @@ private fun GraphLegend() {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        LegendDot(color = Color(0xFF90CAF9), text = "Originál")
-        LegendDot(color = Color(0xFF4CAF50), text = "Čisto (±50 ct)")
-        LegendDot(color = Color(0xFFFFA726), text = "Mierne (±100 ct)")
-        LegendDot(color = Color(0xFFEF5350), text = "Falošne")
+        LegendDot(color = TrafTonPalette.Secondary, text = "Originál")
+        LegendDot(color = TrafTonPalette.Success, text = "Čisto (±50 ct)")
+        LegendDot(color = TrafTonPalette.Warning, text = "Blízko (±100 ct)")
+        LegendDot(color = TrafTonPalette.Error, text = "Mimo tónu")
     }
 }
 
@@ -831,12 +1032,16 @@ private fun LegendDot(color: Color, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
-                .size(8.dp)
+                .size(9.dp)
                 .clip(CircleShape)
                 .background(color)
         )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(text = text, style = MaterialTheme.typography.labelSmall)
+        Spacer(modifier = Modifier.width(5.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = TrafTonPalette.TextSecondary
+        )
     }
 }
 
