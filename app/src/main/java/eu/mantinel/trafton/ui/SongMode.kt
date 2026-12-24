@@ -24,6 +24,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -44,11 +45,15 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.mantinel.trafton.audio.PianoPlayer
+import eu.mantinel.trafton.audio.PianoSynth
 import eu.mantinel.trafton.domain.AbcSong
 import eu.mantinel.trafton.domain.PitchEvaluationState
 import eu.mantinel.trafton.domain.StaffClef
 import eu.mantinel.trafton.domain.StaffNotation
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 private const val BPM = 72f
@@ -74,13 +79,23 @@ fun SongSection(
     var beat by remember { mutableFloatStateOf(-COUNT_IN_BEATS) }
     var hit by remember { mutableIntStateOf(0) }
     var total by remember { mutableIntStateOf(0) }
+    var isPreviewPlaying by remember { mutableStateOf(false) }
     val trail = remember { mutableStateListOf<Pair<Float, Float>>() }
+    val pianoPlayer = remember { PianoPlayer() }
+
+    DisposableEffect(Unit) {
+        onDispose { pianoPlayer.stop() }
+    }
 
     LaunchedEffect(song) {
+        pianoPlayer.stop()
+        isPreviewPlaying = false
         beat = -COUNT_IN_BEATS; hit = 0; total = 0; trail.clear()
     }
     LaunchedEffect(state.isRunning, song) {
         if (!state.isRunning) return@LaunchedEffect
+        pianoPlayer.stop()
+        isPreviewPlaying = false
         beat = -COUNT_IN_BEATS; hit = 0; total = 0; trail.clear()
         val t0 = SystemClock.elapsedRealtime()
         while (true) {
@@ -105,21 +120,64 @@ fun SongSection(
         }
     }
 
+    LaunchedEffect(isPreviewPlaying, song) {
+        if (!isPreviewPlaying) return@LaunchedEffect
+        trail.clear()
+        beat = 0f
+        val pcm = withContext(Dispatchers.Default) { PianoSynth.renderSongPcm(song, BPM) }
+        if (!isPreviewPlaying || pcm.isEmpty()) {
+            isPreviewPlaying = false
+            return@LaunchedEffect
+        }
+        pianoPlayer.playPcm(pcm)
+        val t0 = SystemClock.elapsedRealtime()
+        while (isPreviewPlaying) {
+            delay(40)
+            beat = (SystemClock.elapsedRealtime() - t0) * BPM / 60000f
+            if (beat > song.totalBeats + 0.8f) {
+                pianoPlayer.stop()
+                isPreviewPlaying = false
+                beat = -COUNT_IN_BEATS
+                break
+            }
+        }
+    }
+
     val percent = if (total > 0) hit * 100 / total else 0
 
     var menuOpen by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(
-            onClick = { menuOpen = true },
-            enabled = !state.isRunning,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        ) {
-            Text("♪ ${song.title}  ▾", maxLines = 1, fontWeight = FontWeight.Bold)
-        }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            songs.forEachIndexed { i, s ->
-                DropdownMenuItem(text = { Text(s.title) }, onClick = { onSelect(i); menuOpen = false })
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(modifier = Modifier.weight(1f)) {
+            OutlinedButton(
+                onClick = { menuOpen = true },
+                enabled = !state.isRunning && !isPreviewPlaying,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) {
+                Text("♪ ${song.title}  ▾", maxLines = 1, fontWeight = FontWeight.Bold)
             }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                songs.forEachIndexed { i, s ->
+                    DropdownMenuItem(text = { Text(s.title) }, onClick = { onSelect(i); menuOpen = false })
+                }
+            }
+        }
+        OutlinedButton(
+            onClick = {
+                if (isPreviewPlaying) {
+                    pianoPlayer.stop()
+                    isPreviewPlaying = false
+                    beat = -COUNT_IN_BEATS
+                } else {
+                    isPreviewPlaying = true
+                }
+            },
+            enabled = !state.isRunning,
+            modifier = Modifier.heightIn(min = 48.dp)
+        ) {
+            Text(if (isPreviewPlaying) "■ Stop" else "▶ Klavír", maxLines = 1, fontWeight = FontWeight.Bold)
         }
     }
 
