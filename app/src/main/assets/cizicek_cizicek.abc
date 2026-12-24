@@ -1,0 +1,29 @@
+%abc-2.1
+
+%%encoding utf-8
+
+X: 4
+
+T: Čížiček, čížiček
+
+M: 2/4
+
+L: 1/8
+
+K: C
+
+"C" G2 E2 | G2 E2 | "F" G2 A2 | "C" G2 E2 |
+
+w: Čí-ži-ček, čí-ži-ček, vtá-čik ma-lič-ký,
+
+"G7" F2 D2 | F2 D2 | F2 G2 | "C" E4 |
+
+w: po-vedz mi, čí-ži-ček, a-ko se-jú mak?
+
+"C" G2 E2 | G2 E2 | "G7" F2 D2 | "C" C4 |
+
+w: Aj tak, tak se-jú mak, aj tak, tak se-jú mak,
+
+"C" G2 E2 | G2 E2 | "G7" F2 D2 | "C" C4 |]
+
+w: aj tak, tak se-jú mak, aj tak se-jú mak.

@@ -105,6 +105,8 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
     val fallbackUri by vm.selectedFallbackUri.collectAsStateWithLifecycle()
     val fallbackName by vm.selectedFallbackName.collectAsStateWithLifecycle()
     val vocalFilterEnabled by vm.vocalFilterEnabled.collectAsStateWithLifecycle()
+    val songMode by vm.songMode.collectAsStateWithLifecycle()
+    val songIndex by vm.songIndex.collectAsStateWithLifecycle()
 
     val projectionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -129,7 +131,7 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
     }
 
     val startSelectedMode = {
-        when (sourceMode) {
+        if (songMode) vm.startMicOnly() else when (sourceMode) {
             CaptureSourceMode.MIC_ONLY -> vm.startMicOnly()
             CaptureSourceMode.LOCAL_FILE -> {
                 if (fallbackUri != null) {
@@ -155,7 +157,7 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
 
     // Headphones are strictly required when playing/capturing reference audio to prevent acoustic feedback;
     // in MIC_ONLY mode without accompaniment there is no speaker playback loop, so start is always allowed.
-    val canStart = state.isRunning || sourceMode == CaptureSourceMode.MIC_ONLY || headphonesConnected
+    val canStart = state.isRunning || songMode || sourceMode == CaptureSourceMode.MIC_ONLY || headphonesConnected
 
     Column(
         modifier = Modifier
@@ -173,6 +175,20 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ModeChip(selected = !songMode, enabled = !state.isRunning, label = "Hodnotenie", onClick = { vm.setSongMode(false) })
+                ModeChip(selected = songMode, enabled = !state.isRunning, label = "Spievanie podľa not", onClick = { vm.setSongMode(true) })
+            }
+
+            if (songMode) {
+                SongSection(
+                    songs = vm.songs,
+                    selected = songIndex,
+                    onSelect = vm::selectSong,
+                    state = state,
+                    onFinished = vm::stopEvaluation
+                )
+            } else {
             HeadphoneStatusBanner(
                 connected = headphonesConnected,
                 micOnlyMode = sourceMode == CaptureSourceMode.MIC_ONLY
@@ -283,6 +299,7 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
                     .fillMaxWidth()
                     .height(150.dp)
             )
+            }
         }
 
         // Primary CTA button: #C57B85 fill, #FFFFFF text, full pill shape (--radius-full)
@@ -322,6 +339,7 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
             Text(
                 text = when {
                     state.isRunning -> "STOP HODNOTENIA"
+                    songMode -> "ŠTART SPEVU (podľa not)"
                     !canStart -> "Pripojte slúchadlá (alebo Len mikrofón)"
                     sourceMode == CaptureSourceMode.MIC_ONLY -> "ŠTART (Len mikrofón – bez podkladu)"
                     sourceMode == CaptureSourceMode.LOCAL_FILE && fallbackUri == null -> "Vybrať MP3/WAV a spustiť"
@@ -532,7 +550,7 @@ private fun SourceModeSelector(
 }
 
 @Composable
-private fun ModeChip(
+internal fun ModeChip(
     selected: Boolean,
     enabled: Boolean,
     label: String,

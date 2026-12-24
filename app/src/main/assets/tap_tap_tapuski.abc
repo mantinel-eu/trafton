@@ -1,0 +1,29 @@
+%abc-2.1
+
+%%encoding utf-8
+
+X: 7
+
+T: Ťap, ťap, ťapušky
+
+M: 2/4
+
+L: 1/8
+
+K: C
+
+"C" G2 E2 | G2 E2 | "F" G2 A2 | "C" G4 |
+
+w: Ťap, ťap, ťa-puš-ky,
+
+"G7" F2 D2 | F2 D2 | F2 G2 | "C" E4 |
+
+w: iš-li mač-ky na hruš-ky,
+
+"C" G2 E2 | G2 E2 | "F" G2 A2 | "C" G4 |
+
+w: po-pa-da-li do bla-ta,
+
+"G7" F2 D2 | F2 D2 | F2 G2 | "C" C4 |]
+
+w: o-tr-ha-li ga-ťa-tá.

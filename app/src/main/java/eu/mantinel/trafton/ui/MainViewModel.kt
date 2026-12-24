@@ -7,6 +7,8 @@ import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import eu.mantinel.trafton.audio.AudioCaptureService
 import eu.mantinel.trafton.audio.HeadphoneMonitor
+import eu.mantinel.trafton.domain.AbcParser
+import eu.mantinel.trafton.domain.AbcSong
 import eu.mantinel.trafton.domain.CaptureSourceMode
 import eu.mantinel.trafton.domain.PitchEvaluationState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +32,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _vocalFilterEnabled = MutableStateFlow(true)
     val vocalFilterEnabled: StateFlow<Boolean> = _vocalFilterEnabled.asStateFlow()
+
+    val songs: List<AbcSong> by lazy {
+        val am = application.assets
+        am.list("")?.filter { it.endsWith(".abc") }?.sorted()?.mapNotNull { f ->
+            runCatching { AbcParser.parse(am.open(f).bufferedReader(Charsets.UTF_8).use { it.readText() }) }.getOrNull()
+        }.orEmpty()
+    }
+
+    private val _songMode = MutableStateFlow(false)
+    val songMode: StateFlow<Boolean> = _songMode.asStateFlow()
+    fun setSongMode(on: Boolean) { _songMode.value = on }
+
+    private val _songIndex = MutableStateFlow(0)
+    val songIndex: StateFlow<Int> = _songIndex.asStateFlow()
+    fun selectSong(i: Int) { _songIndex.value = i }
 
     fun setSourceMode(mode: CaptureSourceMode) {
         _sourceMode.value = mode

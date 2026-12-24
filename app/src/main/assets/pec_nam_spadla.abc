@@ -1,0 +1,29 @@
+%abc-2.1
+
+%%encoding utf-8
+
+X: 8
+
+T: Pec nám spadla
+
+M: 2/4
+
+L: 1/8
+
+K: C
+
+"C" G2 E2 | G2 E2 | G2 E2 | G4 |
+
+w: Pec nám spad-la, pec nám spad-la,
+
+"F" A2 F2 | A2 F2 | A2 F2 | A4 |
+
+w: kto-že nám ju op-ra-ví?
+
+"C" G2 E2 | G2 E2 | G2 E2 | G4 |
+
+w: Sta-rý pe-kár nie je do-ma
+
+"G7" F2 D2 | F2 D2 | F2 D2 | "C" C4 |]
+
+w: a mla-dý to ne-u-mie.
