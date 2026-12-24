@@ -27,5 +27,22 @@ class AbcParserTest {
         assertEquals(48, s.notes[6].midi)
         assertEquals(1f + 3f, s.notes[6].beats, 0f) // tied C,2- C,6
         assertEquals(12f, s.totalBeats, 0f)
+        assertEquals(abc, s.rawAbc)
+        assertEquals("test.abc", s.suggestedFileName())
+    }
+
+    @Test
+    fun fallbackTitleAndSlugHandleDiacriticsForImportExport() {
+        val noTitleAbc = """
+            M: 2/4
+            L: 1/8
+            K: C
+            C D E F | G2 G2 |]
+        """.trimIndent()
+        val imported = AbcParser.parse(noTitleAbc, fallbackTitle = "Kohútik jarabý.abc", isCustom = true)
+        assertEquals("Kohútik jarabý", imported.title)
+        assertEquals("kohutik_jaraby.abc", imported.suggestedFileName())
+        assertEquals(true, imported.isCustom)
+        assertEquals(noTitleAbc, imported.rawAbc)
     }
 }

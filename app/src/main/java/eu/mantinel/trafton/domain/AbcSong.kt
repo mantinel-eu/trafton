@@ -1,5 +1,7 @@
 package eu.mantinel.trafton.domain
 
+import java.text.Normalizer
+
 /** One note (or rest when [midi] is null). Beats are quarter notes. */
 data class SongNote(
     val startBeat: Float,
@@ -16,10 +18,23 @@ data class AbcSong(
     val notes: List<SongNote>,
     val bars: List<Float>,
     val totalBeats: Float,
-    val lyricLines: List<String>
+    val lyricLines: List<String>,
+    val rawAbc: String = "",
+    val isCustom: Boolean = false,
+    val storageFileName: String? = null
 ) {
     fun noteAt(beat: Float): SongNote? =
         notes.firstOrNull { beat >= it.startBeat && beat < it.startBeat + it.beats }
+
+    fun suggestedFileName(): String {
+        val ascii = Normalizer.normalize(title.ifBlank { "piesen" }, Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "")
+            .lowercase()
+            .replace(Regex("[^a-z0-9]+"), "_")
+            .trim('_')
+            .ifBlank { "piesen" }
+        return "$ascii.abc"
+    }
 }
 
 /** Minimal ABC parser: single voice, major keys, chords "G7", w: lyrics, ties, rests, accidentals. */
@@ -32,7 +47,12 @@ object AbcParser {
     )
     private val SEMI = mapOf('C' to 0, 'D' to 2, 'E' to 4, 'F' to 5, 'G' to 7, 'A' to 9, 'B' to 11)
 
-    fun parse(text: String): AbcSong {
+    fun parse(
+        text: String,
+        fallbackTitle: String = "Pieseň",
+        isCustom: Boolean = false,
+        storageFileName: String? = null
+    ): AbcSong {
         var title = ""
         var meter = "4/4"
         var unitBeats = 0.5f // L:1/8
@@ -131,7 +151,18 @@ object AbcParser {
                 }
             }
         }
-        return AbcSong(title, meter, notes, bars.filter { it < pos }, pos, lyricLines)
+        val resolvedTitle = title.ifBlank { fallbackTitle.removeSuffix(".abc").ifBlank { "Pieseň" } }
+        return AbcSong(
+            title = resolvedTitle,
+            meter = meter,
+            notes = notes,
+            bars = bars.filter { it < pos },
+            totalBeats = pos,
+            lyricLines = lyricLines,
+            rawAbc = text,
+            isCustom = isCustom,
+            storageFileName = storageFileName
+        )
     }
 
     private fun assignLyrics(lineNotes: List<SongNote>, lyric: String) {

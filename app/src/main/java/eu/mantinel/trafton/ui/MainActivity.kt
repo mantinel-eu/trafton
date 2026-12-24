@@ -111,6 +111,8 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
     val vocalFilterEnabled by vm.vocalFilterEnabled.collectAsStateWithLifecycle()
     val songMode by vm.songMode.collectAsStateWithLifecycle()
     val songIndex by vm.songIndex.collectAsStateWithLifecycle()
+    val songs by vm.songs.collectAsStateWithLifecycle()
+    val abcNotice by vm.abcNotice.collectAsStateWithLifecycle()
 
     val projectionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -186,9 +188,14 @@ fun PitchEvaluatorScreen(vm: MainViewModel = viewModel()) {
 
             if (songMode) {
                 SongSection(
-                    songs = vm.songs,
+                    songs = songs,
                     selected = songIndex,
                     onSelect = vm::selectSong,
+                    onImportAbc = vm::importAbcSong,
+                    onExportAbc = vm::exportSelectedAbcSong,
+                    onDeleteCustomSong = vm::deleteSelectedCustomSong,
+                    abcNotice = abcNotice,
+                    onDismissNotice = vm::clearAbcNotice,
                     state = state,
                     onFinished = vm::stopEvaluation
                 )

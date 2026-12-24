@@ -2,27 +2,34 @@ package eu.mantinel.trafton.ui
 
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.SystemClock
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -60,17 +67,44 @@ private const val BPM = 72f
 private const val COUNT_IN_BEATS = 4f
 private const val TOLERANCE_SEMITONES = 0.5f
 
-/** Sing-along mode: song picker, scrolling staff (notes + chords + lyrics) and live score. */
+/** Sing-along mode: song picker, ABC import/export, scrolling staff (notes + chords + lyrics) and live score. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SongSection(
     songs: List<AbcSong>,
     selected: Int,
     onSelect: (Int) -> Unit,
+    onImportAbc: (Uri) -> Unit,
+    onExportAbc: (Uri) -> Unit,
+    onDeleteCustomSong: () -> Unit,
+    abcNotice: String?,
+    onDismissNotice: () -> Unit,
     state: PitchEvaluationState,
     onFinished: () -> Unit
 ) {
+    val importAbcLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) onImportAbc(uri)
+    }
+
+    val exportAbcLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        if (uri != null) onExportAbc(uri)
+    }
+
     if (songs.isEmpty()) {
-        Text("Žiadne piesne v assets (*.abc)", color = TrafTonPalette.TextSecondary)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Žiadne piesne (*.abc)", color = TrafTonPalette.TextSecondary)
+            OutlinedButton(
+                onClick = { importAbcLauncher.launch(arrayOf("*/*")) },
+                shape = CircleShape,
+                border = BorderStroke(2.dp, TrafTonPalette.Primary)
+            ) {
+                Text("↑ Nahrať .abc z telefónu", fontWeight = FontWeight.Bold)
+            }
+        }
         return
     }
     val song = songs[selected.coerceIn(songs.indices)]
@@ -160,7 +194,8 @@ fun SongSection(
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 songs.forEachIndexed { i, s ->
-                    DropdownMenuItem(text = { Text(s.title) }, onClick = { onSelect(i); menuOpen = false })
+                    val label = if (s.isCustom) "★ ${s.title}" else s.title
+                    DropdownMenuItem(text = { Text(label) }, onClick = { onSelect(i); menuOpen = false })
                 }
             }
         }
@@ -178,6 +213,82 @@ fun SongSection(
             modifier = Modifier.heightIn(min = 48.dp)
         ) {
             Text(if (isPreviewPlaying) "■ Stop" else "▶ Klavír", maxLines = 1, fontWeight = FontWeight.Bold)
+        }
+    }
+
+    val controlsEnabled = !state.isRunning && !isPreviewPlaying
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        OutlinedButton(
+            onClick = { importAbcLauncher.launch(arrayOf("*/*")) },
+            enabled = controlsEnabled,
+            shape = CircleShape,
+            border = BorderStroke(1.5.dp, if (controlsEnabled) TrafTonPalette.Primary else TrafTonPalette.Border),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = TrafTonPalette.Surface,
+                contentColor = TrafTonPalette.TextPrimary
+            ),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+        ) {
+            Text("↑ Nahrať .abc", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+
+        OutlinedButton(
+            onClick = { exportAbcLauncher.launch(song.suggestedFileName()) },
+            enabled = controlsEnabled,
+            shape = CircleShape,
+            border = BorderStroke(1.5.dp, if (controlsEnabled) TrafTonPalette.Secondary else TrafTonPalette.Border),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = TrafTonPalette.Surface,
+                contentColor = TrafTonPalette.TextPrimary
+            ),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+        ) {
+            Text("↓ Uložiť .abc", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+
+        if (song.isCustom) {
+            OutlinedButton(
+                onClick = onDeleteCustomSong,
+                enabled = controlsEnabled,
+                shape = CircleShape,
+                border = BorderStroke(1.5.dp, if (controlsEnabled) TrafTonPalette.Error else TrafTonPalette.Border),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = TrafTonPalette.Surface,
+                    contentColor = TrafTonPalette.Error
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text("✕ Zmazať", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+
+    if (abcNotice != null) {
+        Card(
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = TrafTonPalette.PrimarySoft),
+            border = BorderStroke(1.dp, TrafTonPalette.Primary.copy(alpha = 0.4f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Text(
+                    text = abcNotice,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TrafTonPalette.TextPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onDismissNotice) {
+                    Text("OK", fontWeight = FontWeight.Bold, color = TrafTonPalette.PrimaryDark)
+                }
+            }
         }
     }
 
